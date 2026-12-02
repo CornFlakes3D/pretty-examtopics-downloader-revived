@@ -23,9 +23,9 @@ const MetadataMaxRetries = 1
 // MaxRequestsPerSecond. Any throttling signal (HTTP 429/503) halves the rate
 // down toward MinRequestsPerSecond. Defaults are deliberately conservative so
 // behaviour matches the old fixed 2 rps until the server proves tolerant.
-const StartRequestsPerSecond = 2.0
+const StartRequestsPerSecond = 1.0
 const MinRequestsPerSecond = 0.5
-const MaxRequestsPerSecond = 8.0
+const MaxRequestsPerSecond = 2.0
 const RateIncreaseStep = 0.5
 const SuccessStreakForSpeedup = 8
 

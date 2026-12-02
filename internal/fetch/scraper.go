@@ -37,6 +37,13 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 	}
 
 	allQuestions := extractAnswerOptions(doc)
+	content := utils.CleanText(doc.Find(".card-text").Text())
+	if len(allQuestions) == 0 {
+		if inline, inlineContent, ok := extractInlineOptions(doc); ok {
+			allQuestions = inline
+			content = inlineContent
+		}
+	}
 
 	answer := strings.TrimSpace(doc.Find(".correct-answer").Text())
 	if answer == "" {
@@ -105,7 +112,7 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 	return &models.QuestionData{
 		Title:             utils.CleanText(doc.Find("h1").Text()),
 		Header:            strings.ReplaceAll(strings.TrimSpace(doc.Find(".question-discussion-header").Text()), "\t", ""),
-		Content:           utils.CleanText(doc.Find(".card-text").Text()),
+		Content:           content,
 		ExhibitURLs:       questionExhibits,
 		AnswerExhibitURLs: answerExhibits,
 		Questions:         allQuestions,

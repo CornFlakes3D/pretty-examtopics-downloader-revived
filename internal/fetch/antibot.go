@@ -40,7 +40,9 @@ var challengeMarkers = []struct {
 }{
 	{"<title>just a moment...</title>", "Cloudflare challenge"},
 	{"cf_chl_opt", "Cloudflare challenge"},
-	{"/cdn-cgi/challenge-platform/", "Cloudflare challenge"},
+	// Only the challenge orchestrator path. Normal pages also load
+	// /cdn-cgi/challenge-platform/scripts/jsd/main.js, which is harmless.
+	{"/cdn-cgi/challenge-platform/h/", "Cloudflare challenge"},
 	{"cf-browser-verification", "Cloudflare browser check"},
 	{"enable javascript and cookies to continue", "Cloudflare challenge"},
 	{"attention required! | cloudflare", "Cloudflare block page"},

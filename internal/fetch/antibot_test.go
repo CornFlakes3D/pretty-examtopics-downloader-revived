@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 const cloudflareChallengeHTML = `<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title>
@@ -21,6 +22,15 @@ const cloudflareBlockHTML = `<!DOCTYPE html><html><head><title>Attention Require
 const providersPageHTML = `<html><head><title>Vendor Information For Certifications | ExamTopics</title></head><body>
 <a href="/exams/amazon/">Amazon</a><a href="https://www.examtopics.com/exams/microsoft/">Microsoft</a></body></html>`
 
+// Every regular ExamTopics page ends with this Cloudflare bot-detection
+// snippet (seen December 2026). It must not be mistaken for a challenge.
+const normalQuestionPageWithJSD = `<html><head><title>Exam SC-300 topic 1 question 21 discussion - ExamTopics</title></head>
+<body><div class="question-body"><p class="card-text">You have a Microsoft 365 subscription.</p></div>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');
+d.innerHTML="window.__CF$cv$params={r:'a63ae21ee8b6590b',t:'MTc5NjIyMDI5Mg=='};var l=window.parent.location,o;
+var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a63ae21ee8b6590b',a=document.createElement('script');";
+b.getElementsByTagName('head')[0].appendChild(d)}}})();</script></body></html>`
+
 func TestDetectChallenge(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -32,6 +42,7 @@ func TestDetectChallenge(t *testing.T) {
 		{"block page", nil, cloudflareBlockHTML, true},
 		{"cf-mitigated header", http.Header{"Cf-Mitigated": {"challenge"}}, "<html></html>", true},
 		{"normal providers page", nil, providersPageHTML, false},
+		{"normal page with Cloudflare jsd script", nil, normalQuestionPageWithJSD, false},
 		{"empty body", nil, "", false},
 	}
 	for _, tt := range tests {
@@ -94,6 +105,49 @@ func TestChallengeWith403IsNotRetried(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatalf("challenge must not be retried, server saw %d calls", calls)
+	}
+	assertDumped(t, dumpDir)
+}
+
+func TestRateLimitChallengeIsRetriedAndRecovers(t *testing.T) {
+	calls := 0
+	withTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			w.Header().Set("Cf-Mitigated", "challenge")
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			fmt.Fprint(w, cloudflareChallengeHTML)
+			return
+		}
+		fmt.Fprint(w, providersPageHTML)
+	})
+
+	body, metrics, err := FetchURLContext(context.Background(), examTopicsBaseURL+"/exams/", *client, RequestPolicy{Timeout: 5 * time.Second, MaxRetries: 2})
+	if err != nil || len(body) == 0 {
+		t.Fatalf("expected recovery after 429 challenge, got err=%v", err)
+	}
+	if calls != 2 || metrics.Retries != 1 {
+		t.Fatalf("expected exactly one retry, got calls=%d retries=%d", calls, metrics.Retries)
+	}
+}
+
+func TestPersistentRateLimitChallengeEndsAsBlocked(t *testing.T) {
+	calls := 0
+	dumpDir := withTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.WriteHeader(http.StatusTooManyRequests)
+		fmt.Fprint(w, cloudflareChallengeHTML)
+	})
+
+	_, _, err := FetchURLContext(context.Background(), examTopicsBaseURL+"/exams/", *client, RequestPolicy{Timeout: 5 * time.Second, MaxRetries: 1})
+	var blocked *BlockedError
+	if !errors.As(err, &blocked) || blocked.Status != http.StatusTooManyRequests {
+		t.Fatalf("expected BlockedError with 429, got %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected 1 retry (2 calls), got %d", calls)
 	}
 	assertDumped(t, dumpDir)
 }

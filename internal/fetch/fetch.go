@@ -108,6 +108,7 @@ func FetchURLContext(ctx context.Context, url string, client http.Client, policy
 
 	backoff := constants.InitalBackoff
 	var lastStatus int
+	var lastBlocked *BlockedError
 	var metrics FetchMetrics
 	var nextDelay time.Duration
 
@@ -179,18 +180,28 @@ func FetchURLContext(ctx context.Context, url string, client http.Client, policy
 		lastStatus = resp.StatusCode
 		metrics.Status = resp.StatusCode
 
-		// Anti-bot pages usually come as 403/503. Retrying them only burns time,
-		// so detect them first and fail fast with a clear message.
+		// Anti-bot pages: a 403 challenge is a hard block, so fail fast with a
+		// clear message. A 429/503 challenge means "too many requests": it is
+		// handled like any other throttle below (slow down, wait, retry) and
+		// only reported as blocked once the retries are used up.
 		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
 			errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 			if reason := DetectChallenge(resp.StatusCode, resp.Header, errBody); reason != "" {
-				resp.Body.Close()
-				cancel()
-				metrics.Retries = attempt
-				return nil, metrics, &BlockedError{
-					URL: url, Status: resp.StatusCode, Reason: reason,
-					DumpPath: dumpResponse("blocked", url, resp.StatusCode, resp.Header, errBody),
+				blocked := &BlockedError{URL: url, Status: resp.StatusCode, Reason: reason}
+				if resp.StatusCode == http.StatusForbidden {
+					resp.Body.Close()
+					cancel()
+					metrics.Retries = attempt
+					blocked.DumpPath = dumpResponse("blocked", url, resp.StatusCode, resp.Header, errBody)
+					return nil, metrics, blocked
 				}
+				if lastBlocked == nil {
+					blocked.DumpPath = dumpResponse("throttled", url, resp.StatusCode, resp.Header, errBody)
+				} else {
+					blocked.DumpPath = lastBlocked.DumpPath
+				}
+				lastBlocked = blocked
+				debugf("throttled by %s (HTTP %d) for %s", reason, resp.StatusCode, url)
 			}
 		}
 
@@ -220,6 +231,10 @@ func FetchURLContext(ctx context.Context, url string, client http.Client, policy
 		return nil, metrics, fmt.Errorf("HTTP %d for %s", resp.StatusCode, url)
 	}
 
+	if lastBlocked != nil {
+		metrics.Retries = policy.MaxRetries
+		return nil, metrics, lastBlocked
+	}
 	if lastStatus != 0 {
 		fmt.Fprintf(os.Stderr, "[WARN] Gave up after %d retries (last status %d) for %s\n", policy.MaxRetries, lastStatus, url)
 	} else {
