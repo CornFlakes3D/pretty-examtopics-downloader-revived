@@ -3,9 +3,15 @@
 package fetch
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 // Live checks against the real ExamTopics site. Run with:
@@ -47,6 +53,36 @@ var liveProbePages = []string{
 	"/discussions/microsoft/40/",
 	"/discussions/microsoft/view/51395-exam-sc-300-topic-1-question-6-discussion/",
 	"/discussions/microsoft/view/153528-exam-sc-300-topic-1-question-21-discussion/",
+	"/discussions/microsoft/view/74097-exam-sc-300-topic-1-question-23-discussion/",
+	"/discussions/microsoft/view/83194-exam-sc-300-topic-1-question-29-discussion/",
+	"/discussions/microsoft/view/124887-exam-sc-300-topic-1-question-61-discussion/",
+}
+
+// logPageDiagnostics prints the bits of a page needed to understand anti-bot
+// detection and parser misses, since artifacts are not always downloadable.
+func logPageDiagnostics(t *testing.T, path string, body []byte) {
+	t.Helper()
+	lower := strings.ToLower(string(body))
+	for _, m := range challengeMarkers {
+		if i := strings.Index(lower, m.marker); i >= 0 {
+			start, end := max(0, i-150), min(len(body), i+len(m.marker)+150)
+			t.Logf("  marker %q at %d: %q", m.marker, i, string(body[start:end]))
+		}
+	}
+	if i := strings.Index(lower, "<title>"); i >= 0 {
+		t.Logf("  title: %q", string(body[i:min(len(body), i+120)]))
+	}
+	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	for _, sel := range []string{"li.multi-choice-item", ".question-choices-container", ".card-text", ".correct-answer", ".question-body", ".discussion-container", ".comment-container"} {
+		t.Logf("  selector %-28s count=%d", sel, doc.Find(sel).Length())
+	}
+	if body := doc.Find(".question-body").First(); body.Length() > 0 {
+		html, _ := body.Html()
+		t.Logf("  question-body html (first 600): %q", html[:min(len(html), 600)])
+	}
 }
 
 func TestLiveDiscussionPages(t *testing.T) {
@@ -57,6 +93,14 @@ func TestLiveDiscussionPages(t *testing.T) {
 		body, metrics, err := FetchURLContext(ctx, examTopicsBaseURL+path, *client, MetadataRequestPolicy)
 		cancel()
 		t.Logf("%s -> status=%d retries=%d bytes=%d err=%v", path, metrics.Status, metrics.Retries, len(body), err)
+		var blocked *BlockedError
+		if errors.As(err, &blocked) && blocked.DumpPath != "" {
+			if raw, readErr := os.ReadFile(blocked.DumpPath); readErr == nil {
+				logPageDiagnostics(t, path, raw)
+			}
+		} else if err == nil && strings.Contains(path, "/view/") {
+			logPageDiagnostics(t, path, body)
+		}
 		if err != nil {
 			failed++
 			continue
