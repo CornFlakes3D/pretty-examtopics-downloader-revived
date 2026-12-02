@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -206,6 +207,11 @@ func getProvidersWithStatus() []string {
 	elapsed := time.Since(start).Round(time.Second)
 	if err != nil {
 		printWarnf("Provider loading ended after %s: %v\n", elapsed, err)
+		var blocked *fetch.BlockedError
+		if errors.As(err, &blocked) {
+			fmt.Println(style("ExamTopics answered with an anti-bot page instead of the provider list.", ansiGray))
+			fmt.Println(style("Please send the saved file from the examtopics-debug folder for analysis.", ansiGray))
+		}
 		return providers
 	}
 	printSuccessf("Done. Found %d provider(s) in %s.\n", len(providers), elapsed)

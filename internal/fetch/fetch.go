@@ -162,6 +162,14 @@ func FetchURLContext(ctx context.Context, url string, client http.Client, policy
 				debugf("failed to read response body: %v", err)
 				return nil, metrics, err
 			}
+			if reason := DetectChallenge(resp.StatusCode, resp.Header, body); reason != "" {
+				metrics.Status = resp.StatusCode
+				metrics.Retries = attempt
+				return nil, metrics, &BlockedError{
+					URL: url, Status: resp.StatusCode, Reason: reason,
+					DumpPath: dumpResponse("blocked", url, resp.StatusCode, resp.Header, body),
+				}
+			}
 			requestLimiter.OnSuccess()
 			metrics.Status = resp.StatusCode
 			metrics.Retries = attempt
@@ -170,6 +178,22 @@ func FetchURLContext(ctx context.Context, url string, client http.Client, policy
 
 		lastStatus = resp.StatusCode
 		metrics.Status = resp.StatusCode
+
+		// Anti-bot pages usually come as 403/503. Retrying them only burns time,
+		// so detect them first and fail fast with a clear message.
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests {
+			errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+			if reason := DetectChallenge(resp.StatusCode, resp.Header, errBody); reason != "" {
+				resp.Body.Close()
+				cancel()
+				metrics.Retries = attempt
+				return nil, metrics, &BlockedError{
+					URL: url, Status: resp.StatusCode, Reason: reason,
+					DumpPath: dumpResponse("blocked", url, resp.StatusCode, resp.Header, errBody),
+				}
+			}
+		}
+
 		if _, retryable := retryableStatuses[resp.StatusCode]; retryable {
 			// Server is pushing back — slow the whole fan-out, not just this call.
 			requestLimiter.OnThrottle()
@@ -387,7 +411,7 @@ func getProvidersFromExamsContext(ctx context.Context) ([]string, error) {
 		debugf("failed to parse HTML for providers from exams: %v", err)
 		return nil, err
 	}
-	return extractProvidersFromExamsDoc(doc), nil
+	return providersOrDiagnose(examTopicsBaseURL+"/exams/", doc, extractProvidersFromExamsDoc(doc))
 }
 
 func getProvidersFromDiscussions() []string {
@@ -402,7 +426,24 @@ func getProvidersFromDiscussionsContext(ctx context.Context) ([]string, error) {
 		debugf("failed to parse HTML for providers from discussions: %v", err)
 		return nil, err
 	}
-	return extractProvidersFromDiscussionsDoc(doc), nil
+	return providersOrDiagnose(examTopicsBaseURL+"/discussions/", doc, extractProvidersFromDiscussionsDoc(doc))
+}
+
+// providersOrDiagnose turns an empty provider list into an explicit error and
+// saves the received page, so a layout change or a silent anti-bot page can be
+// told apart from "ExamTopics really has no providers".
+func providersOrDiagnose(url string, doc *goquery.Document, providers []string) ([]string, error) {
+	if len(providers) > 0 {
+		return providers, nil
+	}
+	html, _ := doc.Html()
+	if reason := DetectChallenge(http.StatusOK, nil, []byte(html)); reason != "" {
+		return nil, &BlockedError{URL: url, Status: http.StatusOK, Reason: reason,
+			DumpPath: dumpResponse("blocked", url, http.StatusOK, nil, []byte(html))}
+	}
+	title := strings.TrimSpace(doc.Find("title").First().Text())
+	path := dumpResponse("noproviders", url, http.StatusOK, nil, []byte(html))
+	return nil, fmt.Errorf("no provider links found on %s (page title %q, %d bytes); page layout may have changed; response saved to %s", url, title, len(html), path)
 }
 
 func extractProvidersFromExamsDoc(doc *goquery.Document) []string {
