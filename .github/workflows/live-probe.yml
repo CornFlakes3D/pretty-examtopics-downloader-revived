@@ -23,7 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # One runner is enough: the site behaves the same for both, and a
+        # single probe keeps the load on ExamTopics minimal.
+        os: [ubuntu-latest]
     env:
       EXAMTOPICS_DUMP_DIR: ${{ github.workspace }}/probe-dumps
     steps:

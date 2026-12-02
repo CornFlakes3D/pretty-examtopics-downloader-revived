@@ -76,8 +76,15 @@ func logPageDiagnostics(t *testing.T, path string, body []byte) {
 	if err != nil {
 		return
 	}
-	for _, sel := range []string{"li.multi-choice-item", ".question-choices-container", ".card-text", ".correct-answer", ".question-body", ".discussion-container", ".comment-container"} {
+	for _, sel := range []string{"li.multi-choice-item", ".question-choices-container", ".card-text", ".correct-answer", ".question-body", ".discussion-container", ".comment-container", ".voted-answers-tally", ".voted-answers-tally script", ".comment-selected-answers", ".vote-bar", ".most-voted-answer-badge"} {
 		t.Logf("  selector %-28s count=%d", sel, doc.Find(sel).Length())
+	}
+	for _, marker := range []string{"selected answer", "suggested answer", "most voted", "voted_answers", "is_most_voted", "correct-hidden", "reveal solution"} {
+		if i := strings.Index(lower, marker); i >= 0 {
+			t.Logf("  text %q x%d, first: %q", marker, strings.Count(lower, marker), string(body[max(0, i-200):min(len(body), i+200)]))
+		} else {
+			t.Logf("  text %q not found", marker)
+		}
 	}
 	if body := doc.Find(".question-body").First(); body.Length() > 0 {
 		html, _ := body.Html()
@@ -90,7 +97,12 @@ func TestLiveDiscussionPages(t *testing.T) {
 	failed := 0
 	for _, path := range liveProbePages {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		body, metrics, err := FetchURLContext(ctx, examTopicsBaseURL+path, *client, MetadataRequestPolicy)
+		policy := MetadataRequestPolicy
+		if strings.Contains(path, "/view/") {
+			// Same retry budget the downloader uses for question pages.
+			policy = QuestionRequestPolicy
+		}
+		body, metrics, err := FetchURLContext(ctx, examTopicsBaseURL+path, *client, policy)
 		cancel()
 		t.Logf("%s -> status=%d retries=%d bytes=%d err=%v", path, metrics.Status, metrics.Retries, len(body), err)
 		var blocked *BlockedError
