@@ -1,4 +1,4 @@
-# ExamTopics Downloader (Enhanced Edition)
+# ExamTopics Downloader (Revived)
 
 <p align="center">
   <a href="https://github.com/thatonecodes/examtopics-downloader">
@@ -8,11 +8,12 @@
     <img src="https://img.shields.io/badge/Built%20with-Go-blue?style=flat-square" alt="Built with Go">
   </a>
   <img src="https://img.shields.io/badge/Status-working%20(Dec%202026)-brightgreen?style=flat-square" alt="Status: working (December 2026)">
-  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
+  <img src="https://img.shields.io/badge/Last%20tested-2026--12--02-brightgreen?style=flat-square" alt="Last tested on 2 December 2026">
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
   </a>
-  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/live-probe.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com">
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com">
   </a>
 </p>
 
@@ -22,12 +23,15 @@
 > [!NOTE]
 > **Working again (December 2026).** ExamTopics changed its site in early December 2026 and the downloader stopped working.
 > The suspected Cloudflare problem was confirmed and fixed, together with several layout changes. Details below.
+>
+> **Last tested: 2 December 2026.** Full end-to-end run on Windows (Microsoft SC-300): providers, exam list,
+> discussion scan and question download all completed successfully.
 
 ---
 
 ## What is this?
 
-**ExamTopics Downloader (Enhanced Edition)** is a command-line tool that saves
+**ExamTopics Downloader (Revived)** is a command-line tool that saves
 publicly accessible ExamTopics question pages as a study-oriented HTML file. It
 does not unlock questions hidden behind login, CAPTCHA, subscription, or other
 site access controls.
@@ -57,7 +61,7 @@ than 5 requests per second and ran straight into it. On top of that, ExamTopics 
 | Discussion scan stopped after 2 minutes | Downloads may scan up to 60 minutes (`-discovery-minutes`); progress is cached |
 | Console closed right after a partial run | Window now waits for Enter after every run |
 
-A [daily live check](https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/live-probe.yml) runs against examtopics.com
+A [daily live check](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml) runs against examtopics.com
 and fails as soon as ExamTopics changes something again.
 
 > [!IMPORTANT]
@@ -84,7 +88,7 @@ and fails as soon as ExamTopics changes something again.
 
 ### Option 1: Use a Pre-built .exe (Easiest)
 
-1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
+1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
 2. Scroll down to **Artifacts** and download `examtopics-downloader-windows-amd64` (you need to be signed in to GitHub)
 3. Unzip it and double-click the `.exe`. No installation needed.
 
@@ -93,8 +97,8 @@ and fails as soon as ExamTopics changes something again.
 If you have [Go installed](https://go.dev/dl/):
 
 ```bash
-git clone https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026.git
-cd pretty-examtopics-downloader_Dez.2026
+git clone https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived.git
+cd pretty-examtopics-downloader-revived
 go build -o examtopics-downloader.exe ./cmd
 ```
 
