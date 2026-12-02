@@ -7,13 +7,21 @@
   <a href="https://go.dev/">
     <img src="https://img.shields.io/badge/Built%20with-Go-blue?style=flat-square" alt="Built with Go">
   </a>
-  <a href="https://github.com/npapatheodorou/pretty-examtopics-downloader/releases/latest">
-    <img src="https://img.shields.io/github/v/release/npapatheodorou/pretty-examtopics-downloader?include_prereleases&label=Latest%20Release&style=flat-square" alt="Latest Release">
+  <img src="https://img.shields.io/badge/Status-working%20(Dec%202026)-brightgreen?style=flat-square" alt="Status: working (December 2026)">
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
+  </a>
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/live-probe.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com">
   </a>
 </p>
 
 > **This project is a fork of [thatonecodes/examtopics-downloader](https://github.com/thatonecodes/examtopics-downloader)**  
 > Special thanks to [@thatonecodes](https://github.com/thatonecodes) for creating the original tool that made this possible.
+
+> [!NOTE]
+> **Working again (December 2026).** ExamTopics changed its site in early December 2026 and the downloader stopped working.
+> The suspected Cloudflare problem was confirmed and fixed, together with several layout changes. Details below.
 
 ---
 
@@ -23,6 +31,39 @@
 publicly accessible ExamTopics question pages as a study-oriented HTML file. It
 does not unlock questions hidden behind login, CAPTCHA, subscription, or other
 site access controls.
+
+---
+
+## December 2026: what broke and what was fixed
+
+**Symptom:** The tool started, then stopped with `Found 0 provider(s)` or `no options found for Available Providers`.
+Later, question downloads failed one after another.
+
+**Suspicion:** ExamTopics had put Cloudflare protection in front of the site.
+
+**Result:** Confirmed, but it is rate limiting, not a full block. After about a dozen fast requests Cloudflare
+answers with HTTP 429 and a "Just a moment" page for a short while. The tool was speeding itself up to more
+than 5 requests per second and ran straight into it. On top of that, ExamTopics changed its page layout.
+
+**Fixes:**
+
+| Problem | Fix |
+|---------|-----|
+| Cloudflare rate limiting (HTTP 429 challenge) | Lower request rate (1 to 2 per second), wait and retry instead of failing |
+| Hard Cloudflare block (HTTP 403) | Detected and reported clearly; the received page is saved to `examtopics-debug/` |
+| Answer options are now plain text ("A. ... B. ...") | New parser for the inline format |
+| Suggested answer and vote tally removed from discussion pages | Community answer is counted from voting comments ("Selected Answer", plus upvotes) |
+| New comment date format | Both formats parsed; the "last N days" filter works again |
+| Discussion scan stopped after 2 minutes | Downloads may scan up to 60 minutes (`-discovery-minutes`); progress is cached |
+| Console closed right after a partial run | Window now waits for Enter after every run |
+
+A [daily live check](https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/live-probe.yml) runs against examtopics.com
+and fails as soon as ExamTopics changes something again.
+
+> [!IMPORTANT]
+> Be patient on the first run. Large providers such as Microsoft have about 1,500 discussion pages, which takes
+> 15 to 30 minutes at a rate Cloudflare accepts. Later runs reuse the cache and are much faster.
+> Please do not try to speed this up; pushing harder only gets your IP blocked.
 
 ---
 
@@ -41,22 +82,19 @@ site access controls.
 
 ## Quick Start (Windows)
 
-### Option 1: Use a Published .exe (Easiest)
+### Option 1: Use a Pre-built .exe (Easiest)
 
-1. Go to the [Releases](https://github.com/npapatheodorou/pretty-examtopics-downloader/releases) page
-2. Download the latest `examtopics-downloader-windows-amd64.exe`
-3. Double-click to run - no installation needed!
-
-Published releases can lag the current source branch. Check the release date and
-notes; build from source when you need changes that have not been released yet.
+1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
+2. Scroll down to **Artifacts** and download `examtopics-downloader-windows-amd64` (you need to be signed in to GitHub)
+3. Unzip it and double-click the `.exe`. No installation needed.
 
 ### Option 2: Build the Current Source
 
 If you have [Go installed](https://go.dev/dl/):
 
 ```bash
-git clone https://github.com/npapatheodorou/pretty-examtopics-downloader.git
-cd pretty-examtopics-downloader
+git clone https://github.com/CornFlakes3D/pretty-examtopics-downloader_Dez.2026.git
+cd pretty-examtopics-downloader_Dez.2026
 go build -o examtopics-downloader.exe ./cmd
 ```
 
@@ -200,6 +238,9 @@ The tool uses four signals, in this preference order:
 2. **A hidden marker on the discussion page**  
    For normal multi-choice questions, the discussion page tags the correct option with a hidden class. The tool reads that.
 3. **Most-voted community answer**, when its tally can be parsed.
+   Since December 2026 the tally is no longer on the page, so the tool counts the voting comments itself:
+   each "Selected Answer" comment counts once, plus once per upvote. This is the community's view,
+   not an official answer, and can be wrong on disputed questions.
 4. **Question-side answer-area picture** (not an answer)
    For HOTSPOT questions where no answer is available, the tool shows the
    question's own image as a guide and labels it **"Answer Area (unverified)"** in
@@ -220,8 +261,9 @@ Step by step, when you run the tool:
 2. The official exam list appears first. Pick an exam immediately, use `/scan` to
    discover discussion-only exams, or use `/all` to include every indexed public
    discussion for the provider.
-3. A discussion scan uses eight workers, shows real page progress, stops after two
-   minutes, and checkpoints partial results so a later scan resumes where it left off.
+3. A discussion scan shows real page progress and checkpoints partial results so a later
+   scan resumes where it left off. The interactive `/scan` stops after two minutes; a
+   download may scan for up to 60 minutes (`-discovery-minutes`).
    A partial scan is not reported as a complete question set.
 4. The resulting provider index is reused to find question pages; the same listing
    pages are not downloaded again for extraction.
@@ -229,7 +271,8 @@ Step by step, when you run the tool:
    page** once for the site answers currently exposed to an anonymous request.
 6. It fetches question pages through a fixed worker pool with adaptive, polite rate
    limiting. Cached pages return immediately.
-7. If a request is rate-limited, the tool waits once and retries within a bounded policy.
+7. If a request is rate-limited (including Cloudflare's 429 challenge page), the tool slows
+   down, honours `Retry-After`, and retries within a bounded policy.
 8. Each question is bundled into one card and written to the output HTML.
 9. You open the HTML in any browser. Done.
 
@@ -323,6 +366,7 @@ GOOS=darwin GOARCH=amd64 go build -o examtopics-downloader ./cmd
 -debug                    Enable diagnostic logs
 -no-cache                 Bypass both provider-index and question-page caches
 -refresh-index            Rebuild the provider discussion index but keep question pages cached
+-discovery-minutes N      Max. minutes for the discussion scan during a download (default 60)
 -recent-comments-days N   Filter by recent dated comments; unknown dates remain (0 disables)
 -h, --help, /?            Show command-line and interactive-command help
 ```
@@ -363,7 +407,8 @@ See [LICENSE](LICENSE) for details.
 ## Credits
 
 - **Original Author**: [@thatonecodes](https://github.com/thatonecodes) - Thank you for creating this amazing tool!
-- **This Fork**: Enhanced and maintained by the community
+- **Enhanced Edition**: [@npapatheodorou](https://github.com/npapatheodorou/pretty-examtopics-downloader)
+- **December 2026 fixes**: [@CornFlakes3D](https://github.com/CornFlakes3D)
 
 ---
 
