@@ -608,6 +608,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 	retries := 0
 	failures := 0
 	cacheHits := 0
+	failureReasons := newFailureReasons()
 	for result := range pageResults {
 		completed++
 		retries += result.retries
@@ -616,6 +617,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		}
 		if result.err != nil || result.data == nil {
 			failures++
+			failureReasons.add(result.err)
 		} else {
 			results[result.index] = result.data
 			found++
@@ -646,6 +648,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 			}
 			fmt.Fprintf(os.Stderr, "  - %s\n", link)
 		}
+		failureReasons.print("question pages")
 	} else {
 		fmt.Printf("Extracted %d of %d question pages.\n", len(finalData), len(sortedLinks))
 	}
@@ -655,7 +658,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		return finalData, err
 	}
 	if len(finalData) == 0 {
-		return nil, fmt.Errorf("all %d question pages failed", len(sortedLinks))
+		return nil, fmt.Errorf("all %d question pages failed (%s)", len(sortedLinks), failureReasons.top())
 	}
 	if indexErr != nil {
 		return finalData, fmt.Errorf("question discovery is incomplete (%d of %d provider pages scanned): %w", len(index.CompletedPages), index.TotalPages, indexErr)

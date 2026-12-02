@@ -47,6 +47,20 @@ jobs:
             echo "curl /${path}/ -> HTTP ${code}, ${title}, ${links} provider links" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
+      - name: curl discussion and question pages
+        shell: bash
+        continue-on-error: true
+        run: |
+          i=0
+          for path in discussions/microsoft/12/ discussions/microsoft/view/51395-exam-sc-300-topic-1-question-6-discussion/; do
+            i=$((i+1))
+            code=$(curl -sS -L -o "$EXAMTOPICS_DUMP_DIR/curl_page${i}.htm" -D "$EXAMTOPICS_DUMP_DIR/curl_page${i}.headers.txt" \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36" \
+              -w "%{http_code}" "https://www.examtopics.com/${path}" || echo "curl-failed")
+            title=$(grep -o -i '<title>[^<]*</title>' "$EXAMTOPICS_DUMP_DIR/curl_page${i}.htm" | head -1 || true)
+            echo "curl /${path} -> HTTP ${code}, ${title}" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: Live tests with the Go client
         run: go test -tags live -run Live -v -count=1 ./internal/fetch/
 
