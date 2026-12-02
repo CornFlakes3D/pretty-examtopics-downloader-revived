@@ -595,6 +595,17 @@ func normalizeCommentText(raw string) string {
 	return strings.Join(cleaned, "\n")
 }
 
+var extractionDiscoveryTimeout = constants.ExtractionDiscoveryTimeout
+
+// SetExtractionDiscoveryTimeout changes how long a download may spend
+// scanning provider discussion pages. Values <= 0 restore the default.
+func SetExtractionDiscoveryTimeout(d time.Duration) {
+	if d <= 0 {
+		d = constants.ExtractionDiscoveryTimeout
+	}
+	extractionDiscoveryTimeout = d
+}
+
 func listingPageURL(providerName string, page int) string {
 	return fmt.Sprintf("%s/discussions/%s/%d/", examTopicsBaseURL, providerName, page)
 }
@@ -619,7 +630,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		ctx = context.Background()
 	}
 	startTime := utils.StartTime()
-	index, indexErr := GetProviderDiscussionIndex(ctx, providerName, IndexOptions{}, report)
+	index, indexErr := GetProviderDiscussionIndex(ctx, providerName, IndexOptions{Timeout: extractionDiscoveryTimeout}, report)
 	if indexErr != nil {
 		fmt.Fprintf(os.Stderr, "[WARN] Question discovery is partial: scanned %d of %d provider discussion pages.\n", len(index.CompletedPages), index.TotalPages)
 		fmt.Fprintf(os.Stderr, "[WARN] Run the downloader again (or use /scan again) to resume the missing pages. Completed pages are cached.\n")

@@ -12,6 +12,11 @@ const MetadataRequestTimeout = 10 * time.Second
 const MaxConcurrentRequests = 15
 const DiscoveryWorkers = 8
 const DiscoveryTimeout = 2 * time.Minute
+
+// ExtractionDiscoveryTimeout bounds the provider discussion scan during a
+// real download. Large providers (Microsoft: ~1500 pages) need far more than
+// the 2-minute interactive /scan budget at a polite request rate.
+const ExtractionDiscoveryTimeout = 60 * time.Minute
 const DiscoveryCheckpointPages = 10
 
 const MaxRetries = 8
