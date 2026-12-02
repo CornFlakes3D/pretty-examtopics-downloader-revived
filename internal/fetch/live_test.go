@@ -86,6 +86,16 @@ func logPageDiagnostics(t *testing.T, path string, body []byte) {
 			t.Logf("  text %q not found", marker)
 		}
 	}
+	logged := 0
+	doc.Find(".comment-container").EachWithBreak(func(_ int, c *goquery.Selection) bool {
+		html, _ := c.Html()
+		if !strings.Contains(strings.ToLower(html), "selected answer:") {
+			return true
+		}
+		t.Logf("  comment with selected answer (first 1500): %q", html[:min(len(html), 1500)])
+		logged++
+		return logged < 2
+	})
 	if body := doc.Find(".question-body").First(); body.Length() > 0 {
 		html, _ := body.Html()
 		t.Logf("  question-body html (first 600): %q", html[:min(len(html), 600)])
