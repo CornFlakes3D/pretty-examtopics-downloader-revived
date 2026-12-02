@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,13 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 	}
 
 	allQuestions := extractAnswerOptions(doc)
+	content := utils.CleanText(doc.Find(".card-text").Text())
+	if len(allQuestions) == 0 {
+		if inline, inlineContent, ok := extractInlineOptions(doc); ok {
+			allQuestions = inline
+			content = inlineContent
+		}
+	}
 
 	answer := strings.TrimSpace(doc.Find(".correct-answer").Text())
 	if answer == "" {
@@ -88,6 +96,16 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 		}
 	}
 
+	// Since December 2026 discussion pages carry neither the suggested answer
+	// nor the vote tally. The voting comments ("Selected Answer: AB" plus
+	// upvotes) are what is left, so tally those as the community answer.
+	comments := extractDiscussionComments(doc)
+	if answer == "" {
+		if community := extractCommunityAnswer(comments); community != "" {
+			answer = "Correct: " + community
+		}
+	}
+
 	questionExhibits, answerExhibits := extractQuestionAndAnswerExhibits(doc)
 
 	// The .question-body wrapper carries a stable numeric data-id that we
@@ -105,7 +123,7 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 	return &models.QuestionData{
 		Title:             utils.CleanText(doc.Find("h1").Text()),
 		Header:            strings.ReplaceAll(strings.TrimSpace(doc.Find(".question-discussion-header").Text()), "\t", ""),
-		Content:           utils.CleanText(doc.Find(".card-text").Text()),
+		Content:           content,
 		ExhibitURLs:       questionExhibits,
 		AnswerExhibitURLs: answerExhibits,
 		Questions:         allQuestions,
@@ -113,7 +131,7 @@ func getDataFromLinkContext(ctx context.Context, link string, solutions map[stri
 		Timestamp:         utils.CleanText(doc.Find(".discussion-meta-data > i").Text()),
 		QuestionLink:      link,
 		QuestionID:        questionID,
-		Comments:          extractDiscussionComments(doc),
+		Comments:          comments,
 		Solution:          solution,
 	}, fromCache, metrics.Retries, nil
 }
@@ -414,12 +432,98 @@ func extractMostVotedAnswer(doc *goquery.Document) string {
 	return best
 }
 
-var commentAnswerLetterPattern = regexp.MustCompile(`\b([A-F])\b`)
+var (
+	commentAnswerLetterPattern = regexp.MustCompile(`\b([A-F])\b`)
+	answerLettersOnly          = regexp.MustCompile(`^[A-H]+$`)
+	upvoteCountPattern         = regexp.MustCompile(`\d+`)
+)
+
+// commentSelectedAnswer returns the letters a voting comment selected, e.g.
+// "AB". It understands the old .comment-selected-answers markup and the
+// December 2026 badge: <div class="badge ...">Selected Answer: <strong>AB</strong></div>.
+func commentSelectedAnswer(s *goquery.Selection) string {
+	var raw string
+	if sel := s.Find(".comment-selected-answers").First(); sel.Length() > 0 {
+		raw = sel.Find("strong").First().Text()
+		if strings.TrimSpace(raw) == "" {
+			raw = sel.Text()
+		}
+	} else {
+		s.Find(".comment-body .badge").EachWithBreak(func(_ int, b *goquery.Selection) bool {
+			if !strings.Contains(strings.ToLower(b.Text()), "selected answer") {
+				return true
+			}
+			raw = b.Find("strong").First().Text()
+			if strings.TrimSpace(raw) == "" {
+				_, after, _ := strings.Cut(b.Text(), ":")
+				raw = after
+			}
+			return false
+		})
+	}
+
+	compact := strings.ToUpper(strings.NewReplacer(" ", "", ",", "", "\t", "", "\n", "").Replace(strings.TrimSpace(raw)))
+	if answerLettersOnly.MatchString(compact) {
+		return compact
+	}
+	if m := commentAnswerLetterPattern.FindStringSubmatch(strings.ToUpper(raw)); len(m) == 2 {
+		return m[1]
+	}
+	return ""
+}
+
+// parseUpvoteCount reads "upvoted 3 times" style counters; 0 when absent.
+func parseUpvoteCount(s *goquery.Selection) int {
+	m := upvoteCountPattern.FindString(s.Find(".upvote-count").First().Text())
+	if m == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(m)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// extractCommunityAnswer tallies voting comments: each counts once for its
+// selected answer plus once per upvote. Returns the winning letters, or ""
+// when nobody voted. Ties go to the answer that reached the score first.
+func extractCommunityAnswer(comments []models.CommentData) string {
+	scores := map[string]int{}
+	order := []string{}
+	for _, c := range comments {
+		letters := strings.ToUpper(strings.TrimSpace(c.Answer))
+		if !answerLettersOnly.MatchString(letters) {
+			continue
+		}
+		if _, seen := scores[letters]; !seen {
+			order = append(order, letters)
+		}
+		scores[letters] += 1 + max(c.Upvotes, 0)
+	}
+	best, bestScore := "", 0
+	for _, letters := range order {
+		if scores[letters] > bestScore {
+			best, bestScore = letters, scores[letters]
+		}
+	}
+	return best
+}
 
 // commentDateLayout matches the absolute timestamp ExamTopics stores in the
 // title attribute of .comment-date, e.g. "Tue 27 Jun 2023 10:27". The visible
 // text is a relative string ("2 years ago") and is intentionally not parsed.
 const commentDateLayout = "Mon 02 Jan 2006 15:04"
+
+// commentDateLayouts lists every title format seen so far. Since December
+// 2026 the title reads "March 05, 2026 01:07 pm".
+var commentDateLayouts = []string{
+	commentDateLayout,
+	"January 02, 2006 03:04 pm",
+	"January 2, 2006 03:04 pm",
+	"January 02, 2006 03:04 PM",
+	"January 2, 2006 03:04 PM",
+}
 
 // parseCommentDate reads the .comment-date title attribute from a comment
 // element and parses it. Returns the zero time.Time when the attribute is
@@ -433,12 +537,13 @@ func parseCommentDate(s *goquery.Selection) time.Time {
 	if title == "" {
 		return time.Time{}
 	}
-	t, err := time.Parse(commentDateLayout, title)
-	if err != nil {
-		debugf("comment-date: unparseable title %q: %v", title, err)
-		return time.Time{}
+	for _, layout := range commentDateLayouts {
+		if t, err := time.Parse(layout, title); err == nil {
+			return t
+		}
 	}
-	return t
+	debugf("comment-date: unparseable title %q", title)
+	return time.Time{}
 }
 
 func extractDiscussionComments(doc *goquery.Document) []models.CommentData {
@@ -450,14 +555,7 @@ func extractDiscussionComments(doc *goquery.Document) []models.CommentData {
 			user = "Anonymous"
 		}
 
-		answer := ""
-		answerText := strings.TrimSpace(s.Find(".comment-selected-answers strong").First().Text())
-		if answerText == "" {
-			answerText = strings.TrimSpace(s.Find(".comment-selected-answers").First().Text())
-		}
-		if m := commentAnswerLetterPattern.FindStringSubmatch(strings.ToUpper(answerText)); len(m) == 2 {
-			answer = m[1]
-		}
+		answer := commentSelectedAnswer(s)
 
 		content := normalizeCommentText(s.Find(".comment-content").First().Text())
 		if content == "" {
@@ -465,10 +563,11 @@ func extractDiscussionComments(doc *goquery.Document) []models.CommentData {
 		}
 
 		comments = append(comments, models.CommentData{
-			User:   user,
-			Answer: answer,
-			Text:   content,
-			Date:   parseCommentDate(s),
+			User:    user,
+			Answer:  answer,
+			Text:    content,
+			Date:    parseCommentDate(s),
+			Upvotes: parseUpvoteCount(s),
 		})
 	})
 
@@ -496,6 +595,17 @@ func normalizeCommentText(raw string) string {
 	return strings.Join(cleaned, "\n")
 }
 
+var extractionDiscoveryTimeout = constants.ExtractionDiscoveryTimeout
+
+// SetExtractionDiscoveryTimeout changes how long a download may spend
+// scanning provider discussion pages. Values <= 0 restore the default.
+func SetExtractionDiscoveryTimeout(d time.Duration) {
+	if d <= 0 {
+		d = constants.ExtractionDiscoveryTimeout
+	}
+	extractionDiscoveryTimeout = d
+}
+
 func listingPageURL(providerName string, page int) string {
 	return fmt.Sprintf("%s/discussions/%s/%d/", examTopicsBaseURL, providerName, page)
 }
@@ -520,7 +630,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		ctx = context.Background()
 	}
 	startTime := utils.StartTime()
-	index, indexErr := GetProviderDiscussionIndex(ctx, providerName, IndexOptions{}, report)
+	index, indexErr := GetProviderDiscussionIndex(ctx, providerName, IndexOptions{Timeout: extractionDiscoveryTimeout}, report)
 	if indexErr != nil {
 		fmt.Fprintf(os.Stderr, "[WARN] Question discovery is partial: scanned %d of %d provider discussion pages.\n", len(index.CompletedPages), index.TotalPages)
 		fmt.Fprintf(os.Stderr, "[WARN] Run the downloader again (or use /scan again) to resume the missing pages. Completed pages are cached.\n")
@@ -608,6 +718,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 	retries := 0
 	failures := 0
 	cacheHits := 0
+	failureReasons := newFailureReasons()
 	for result := range pageResults {
 		completed++
 		retries += result.retries
@@ -616,6 +727,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		}
 		if result.err != nil || result.data == nil {
 			failures++
+			failureReasons.add(result.err)
 		} else {
 			results[result.index] = result.data
 			found++
@@ -646,6 +758,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 			}
 			fmt.Fprintf(os.Stderr, "  - %s\n", link)
 		}
+		failureReasons.print("question pages")
 	} else {
 		fmt.Printf("Extracted %d of %d question pages.\n", len(finalData), len(sortedLinks))
 	}
@@ -655,7 +768,7 @@ func GetAllPages(ctx context.Context, providerName string, selectedExam string, 
 		return finalData, err
 	}
 	if len(finalData) == 0 {
-		return nil, fmt.Errorf("all %d question pages failed", len(sortedLinks))
+		return nil, fmt.Errorf("all %d question pages failed (%s)", len(sortedLinks), failureReasons.top())
 	}
 	if indexErr != nil {
 		return finalData, fmt.Errorf("question discovery is incomplete (%d of %d provider pages scanned): %w", len(index.CompletedPages), index.TotalPages, indexErr)

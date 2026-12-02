@@ -170,11 +170,14 @@ func GetProviderDiscussionIndex(ctx context.Context, provider string, options In
 
 	retries := 0
 	failures := 0
+	failureReasons := newFailureReasons()
+	defer failureReasons.print("discussion index pages")
 	checkpointed := len(completedSet)
 	for result := range results {
 		retries += result.retries
 		if result.err != nil {
 			failures++
+			failureReasons.add(result.err)
 		} else {
 			completedSet[result.page] = struct{}{}
 			for _, link := range result.links {

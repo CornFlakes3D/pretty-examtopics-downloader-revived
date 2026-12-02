@@ -12,6 +12,11 @@ const MetadataRequestTimeout = 10 * time.Second
 const MaxConcurrentRequests = 15
 const DiscoveryWorkers = 8
 const DiscoveryTimeout = 2 * time.Minute
+
+// ExtractionDiscoveryTimeout bounds the provider discussion scan during a
+// real download. Large providers (Microsoft: ~1500 pages) need far more than
+// the 2-minute interactive /scan budget at a polite request rate.
+const ExtractionDiscoveryTimeout = 60 * time.Minute
 const DiscoveryCheckpointPages = 10
 
 const MaxRetries = 8
@@ -23,9 +28,9 @@ const MetadataMaxRetries = 1
 // MaxRequestsPerSecond. Any throttling signal (HTTP 429/503) halves the rate
 // down toward MinRequestsPerSecond. Defaults are deliberately conservative so
 // behaviour matches the old fixed 2 rps until the server proves tolerant.
-const StartRequestsPerSecond = 2.0
+const StartRequestsPerSecond = 1.0
 const MinRequestsPerSecond = 0.5
-const MaxRequestsPerSecond = 8.0
+const MaxRequestsPerSecond = 2.0
 const RateIncreaseStep = 0.5
 const SuccessStreakForSpeedup = 8
 

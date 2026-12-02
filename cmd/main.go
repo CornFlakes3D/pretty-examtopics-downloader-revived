@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"examtopics-downloader/internal/constants"
 	"examtopics-downloader/internal/fetch"
 	"examtopics-downloader/internal/utils"
 )
@@ -45,6 +47,9 @@ func main() {
 		pauseBeforeExitOnError()
 		os.Exit(1)
 	}
+	// Keep the console open after a normal run too, so warnings such as a
+	// partial question set stay readable when the exe was double-clicked.
+	pauseBeforeExitOnError()
 }
 
 func run() error {
@@ -56,9 +61,11 @@ func run() error {
 	debug := flag.Bool("debug", false, "Enable debug logs")
 	noCache := flag.Bool("no-cache", false, "Bypass provider-index and question-page caches (always fetch fresh)")
 	refreshIndex := flag.Bool("refresh-index", false, "Force a fresh provider discussion index while retaining question-page cache entries")
+	discoveryMinutes := flag.Int("discovery-minutes", int(constants.ExtractionDiscoveryTimeout/time.Minute), "Maximum minutes to scan provider discussion pages during a download")
 	recentDays := flag.Int("recent-comments-days", 0, "Filter by dated comment activity in the last N days; unknown dates remain")
 	flag.Parse()
 	fetch.SetDebug(*debug)
+	fetch.SetExtractionDiscoveryTimeout(time.Duration(*discoveryMinutes) * time.Minute)
 	fetch.SetCacheEnabled(!*noCache)
 
 	// Distinguish "flag explicitly passed" from "left at default 0" so we only
@@ -107,6 +114,7 @@ func run() error {
 	}
 
 	printInfof("Starting extraction for %s / %s...\n", formatProviderName(selectedProvider), selectedExam)
+	fmt.Println(style(fmt.Sprintf("The first run scans every discussion page of this provider (up to %d min). Progress is cached, Ctrl+C keeps what was found.", *discoveryMinutes), ansiGray))
 	extractionCtx, stopExtraction := signal.NotifyContext(context.Background(), os.Interrupt)
 	links, extractionErr := fetch.GetAllPages(extractionCtx, selectedProvider, extractionFilter, newCLIProgressReporter())
 	stopExtraction()
@@ -168,6 +176,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  -debug                    Enable diagnostic logs")
 	fmt.Fprintln(w, "  -no-cache                 Bypass provider-index and question-page caches")
 	fmt.Fprintln(w, "  -refresh-index            Rebuild the provider index; retain question cache")
+	fmt.Fprintln(w, "  -discovery-minutes N      Max. minutes for the discussion scan (default 60)")
 	fmt.Fprintln(w, "  -recent-comments-days N   Filter by recent dated comments; unknown dates remain")
 	fmt.Fprintln(w, "                             Use 0 to disable the filter")
 	fmt.Fprintln(w, "  -h, --help, /?            Show this help and exit")
@@ -206,6 +215,11 @@ func getProvidersWithStatus() []string {
 	elapsed := time.Since(start).Round(time.Second)
 	if err != nil {
 		printWarnf("Provider loading ended after %s: %v\n", elapsed, err)
+		var blocked *fetch.BlockedError
+		if errors.As(err, &blocked) {
+			fmt.Println(style("ExamTopics answered with an anti-bot page instead of the provider list.", ansiGray))
+			fmt.Println(style("Please send the saved file from the examtopics-debug folder for analysis.", ansiGray))
+		}
 		return providers
 	}
 	printSuccessf("Done. Found %d provider(s) in %s.\n", len(providers), elapsed)

@@ -1,0 +1,76 @@
+name: Live probe (examtopics.com)
+
+# Checks whether the downloader can still read ExamTopics from a real network.
+# Saves every unexpected page it receives as an artifact for analysis.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * *"
+  push:
+    paths:
+      - "internal/fetch/**"
+      - "internal/utils/**"
+      - ".github/workflows/live-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # One runner is enough: the site behaves the same for both, and a
+        # single probe keeps the load on ExamTopics minimal.
+        os: [ubuntu-latest]
+    env:
+      EXAMTOPICS_DUMP_DIR: ${{ github.workspace }}/probe-dumps
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Compare with plain curl
+        shell: bash
+        continue-on-error: true
+        run: |
+          mkdir -p "$EXAMTOPICS_DUMP_DIR"
+          for path in exams discussions; do
+            code=$(curl -sS -L -o "$EXAMTOPICS_DUMP_DIR/curl_${path}.htm" -D "$EXAMTOPICS_DUMP_DIR/curl_${path}.headers.txt" \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36" \
+              -w "%{http_code}" "https://www.examtopics.com/${path}/" || echo "curl-failed")
+            title=$(grep -o -i '<title>[^<]*</title>' "$EXAMTOPICS_DUMP_DIR/curl_${path}.htm" | head -1 || true)
+            links=$(grep -o -i "href=\"[^\"]*/${path}/[a-z0-9-]*/\"" "$EXAMTOPICS_DUMP_DIR/curl_${path}.htm" | sort -u | wc -l || true)
+            echo "curl /${path}/ -> HTTP ${code}, ${title}, ${links} provider links" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: curl discussion and question pages
+        shell: bash
+        continue-on-error: true
+        run: |
+          i=0
+          for path in discussions/microsoft/12/ discussions/microsoft/view/51395-exam-sc-300-topic-1-question-6-discussion/; do
+            i=$((i+1))
+            code=$(curl -sS -L -o "$EXAMTOPICS_DUMP_DIR/curl_page${i}.htm" -D "$EXAMTOPICS_DUMP_DIR/curl_page${i}.headers.txt" \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36" \
+              -w "%{http_code}" "https://www.examtopics.com/${path}" || echo "curl-failed")
+            title=$(grep -o -i '<title>[^<]*</title>' "$EXAMTOPICS_DUMP_DIR/curl_page${i}.htm" | head -1 || true)
+            echo "curl /${path} -> HTTP ${code}, ${title}" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Live tests with the Go client
+        run: go test -tags live -run Live -v -count=1 ./internal/fetch/
+
+      - name: Upload received pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-dumps-${{ matrix.os }}
+          path: probe-dumps/
+          if-no-files-found: ignore
+          retention-days: 14

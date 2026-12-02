@@ -39,3 +39,7 @@ coverage.txt
 # Release outputs (keep if needed, otherwise ignore)
 /releases/
 /build/
+
+# Diagnostic dumps written when ExamTopics returns unexpected pages
+examtopics-debug/
+*.htm
