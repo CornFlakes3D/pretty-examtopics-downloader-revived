@@ -1,0 +1,25 @@
+name: Rate experiment (temporary)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "internal/fetch/live_rate_test.go"
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Measure tolerated request rate
+        env:
+          LIVE_RATE_EXPERIMENT: "1"
+          EXAMTOPICS_DUMP_DIR: ${{ github.workspace }}/probe-dumps
+        run: go test -tags live -run TestLiveRateExperiment -v -count=1 -timeout 28m ./internal/fetch/
