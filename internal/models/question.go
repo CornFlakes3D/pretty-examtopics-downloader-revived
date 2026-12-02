@@ -9,6 +9,9 @@ type CommentData struct {
 	// Date is parsed from the .comment-date title attribute on the discussion
 	// page. Zero when the timestamp is missing or unparseable.
 	Date time.Time
+	// Upvotes is the comment's upvote count. A voting comment counts as one
+	// vote for its Answer plus one per upvote.
+	Upvotes int
 }
 
 // AnswerSolution holds the canonical "Reveal Solution" answer payload scraped

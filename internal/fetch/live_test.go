@@ -120,8 +120,6 @@ func TestLiveDiscussionPages(t *testing.T) {
 			if raw, readErr := os.ReadFile(blocked.DumpPath); readErr == nil {
 				logPageDiagnostics(t, path, raw)
 			}
-		} else if err == nil && strings.Contains(path, "/view/") {
-			logPageDiagnostics(t, path, body)
 		}
 		if err != nil {
 			failed++
@@ -134,7 +132,11 @@ func TestLiveDiscussionPages(t *testing.T) {
 	defer cancel()
 	data, _, _, err := getDataFromLinkContext(ctx, examTopicsBaseURL+liveProbePages[3], nil)
 	if data != nil {
-		t.Logf("question parse: title=%q options=%d answer=%q", data.Title, len(data.Questions), data.Answer)
+		t.Logf("question parse: title=%q options=%d answer=%q comments=%d", data.Title, len(data.Questions), data.Answer, len(data.Comments))
+		if len(data.Questions) == 0 || data.Answer == "" {
+			t.Logf("question page is missing options or answer; markup may have changed")
+			failed++
+		}
 	} else {
 		t.Logf("question parse: no data, err=%v", err)
 		failed++
