@@ -2,12 +2,12 @@ package utils
 
 import (
 	"context"
-	"examtopics-downloader/internal/constants"
-	"examtopics-downloader/internal/models"
 	"fmt"
 	"math/rand"
 	"net/http"
 	"os"
+	"pretty-exam-downloader/internal/constants"
+	"pretty-exam-downloader/internal/models"
 	"regexp"
 	"sort"
 	"strconv"

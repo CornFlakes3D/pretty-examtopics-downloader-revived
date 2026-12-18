@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"examtopics-downloader/internal/utils"
+	"pretty-exam-downloader/internal/utils"
 
 	"github.com/PuerkitoBio/goquery"
 )

@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"examtopics-downloader/internal/constants"
-	"examtopics-downloader/internal/models"
-	"examtopics-downloader/internal/utils"
+	"pretty-exam-downloader/internal/constants"
+	"pretty-exam-downloader/internal/models"
+	"pretty-exam-downloader/internal/utils"
 
 	"github.com/PuerkitoBio/goquery"
 	xhtml "golang.org/x/net/html"

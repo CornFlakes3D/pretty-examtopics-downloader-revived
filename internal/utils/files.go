@@ -2,12 +2,12 @@ package utils
 
 import (
 	"encoding/json"
-	"examtopics-downloader/internal/models"
-	"examtopics-downloader/internal/templates"
 	"fmt"
 	htmlpkg "html"
 	"os"
 	"path/filepath"
+	"pretty-exam-downloader/internal/models"
+	"pretty-exam-downloader/internal/templates"
 	"regexp"
 	"runtime"
 	"strings"
@@ -478,7 +478,7 @@ func buildQuestionCards(dataList []models.QuestionData, includeComments bool) st
 		if b.Len() > 0 {
 			b.WriteString("\n\n")
 		}
-		b.WriteString(renderQuestionCard(qid, questionNumber, isOpen, correct, link, commentsJSON, questionText, previewText, exhibitURLs, answerExhibitURLs, data.Solution, options))
+		b.WriteString(renderQuestionCard(qid, questionNumber, isOpen, correct, link, commentsJSON, questionText, previewText, exhibitURLs, answerExhibitURLs, data.Solution, options, sourceLabel(data.Source)))
 	}
 
 	if droppedEmpty > 0 {
@@ -532,6 +532,7 @@ func renderQuestionCard(
 	answerExhibitURLs []string,
 	solution *models.AnswerSolution,
 	options []answerOption,
+	sourceLabel string,
 ) string {
 	var b strings.Builder
 
@@ -602,11 +603,19 @@ func renderQuestionCard(
 	}
 	b.WriteString("        </div>\n")
 
+	// For lettered questions the explanation stays hidden until the user
+	// submits or reveals the answer (see showPost/reset in the template).
+	if len(options) > 0 && solutionHasExplanation(solution) {
+		fmt.Fprintf(&b, "        <div class=\"answer-explain hidden\" id=\"%s-explain\">\n", qid)
+		renderSolutionBlock(&b, solution, "Explanation", false)
+		b.WriteString("        </div>\n")
+	}
+
 	fmt.Fprintf(&b, "        <div class=\"result-bar\" id=\"%s-result\"></div>\n", qid)
 	b.WriteString("        <div class=\"q-actions\">\n")
 	fmt.Fprintf(&b, "            <button class=\"btn btn-submit\" id=\"%s-submit\" onclick=\"submit('%s')\" disabled>Submit answer</button>\n", qid, qid)
 	fmt.Fprintf(&b, "            <button class=\"btn btn-cheat\" id=\"%s-cheat\" onclick=\"cheat('%s')\">Reveal answer</button>\n", qid, qid)
-	fmt.Fprintf(&b, "            <a class=\"btn btn-discuss hidden\" id=\"%s-discuss\" href=\"#\" target=\"_blank\">ExamTopics</a>\n", qid)
+	fmt.Fprintf(&b, "            <a class=\"btn btn-discuss hidden\" id=\"%s-discuss\" href=\"#\" target=\"_blank\">%s</a>\n", qid, htmlpkg.EscapeString(sourceLabel))
 	fmt.Fprintf(&b, "            <button class=\"btn btn-comments\" id=\"%s-comments\" onclick=\"openComments('%s')\">Comments</button>\n", qid, qid)
 	fmt.Fprintf(&b, "            <button class=\"btn btn-reset hidden\" id=\"%s-reset\" onclick=\"reset('%s')\">Try again</button>\n", qid, qid)
 	b.WriteString("        </div>\n")
@@ -797,10 +806,33 @@ func trimTrailingPunctuation(input string) string {
 // card. It surfaces the correct letter/image, an explanation paragraph with
 // inline images, and a tidied references list.
 func renderCanonicalAnswerBlock(b *strings.Builder, sol *models.AnswerSolution) {
-	b.WriteString("            <div class=\"answer-block answer-block-canonical\">\n")
-	b.WriteString("                <h4 class=\"answer-block-title\">Correct Answer</h4>\n")
+	renderSolutionBlock(b, sol, "Correct Answer", true)
+}
 
-	if letter := strings.TrimSpace(sol.Letter); letter != "" {
+// solutionHasExplanation reports whether a solution carries more than the
+// bare letter, i.e. something worth showing next to lettered options.
+func solutionHasExplanation(sol *models.AnswerSolution) bool {
+	if sol == nil {
+		return false
+	}
+	return strings.TrimSpace(sol.Description) != "" || len(sol.Images) > 0 || len(sol.References) > 0
+}
+
+// sourceLabel is the caption of the button that opens the original page.
+func sourceLabel(source string) string {
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "examcademy":
+		return "ExamCademy"
+	default:
+		return "ExamTopics"
+	}
+}
+
+func renderSolutionBlock(b *strings.Builder, sol *models.AnswerSolution, title string, showLetter bool) {
+	b.WriteString("            <div class=\"answer-block answer-block-canonical\">\n")
+	fmt.Fprintf(b, "                <h4 class=\"answer-block-title\">%s</h4>\n", htmlpkg.EscapeString(title))
+
+	if letter := strings.TrimSpace(sol.Letter); showLetter && letter != "" {
 		fmt.Fprintf(b, "                <div class=\"answer-letter\">%s</div>\n", htmlpkg.EscapeString(letter))
 	}
 

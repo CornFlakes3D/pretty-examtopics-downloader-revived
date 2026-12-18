@@ -3,7 +3,7 @@ package utils
 import (
 	"testing"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 )
 
 func TestDeriveExamMetaPrefersSelectedExam(t *testing.T) {

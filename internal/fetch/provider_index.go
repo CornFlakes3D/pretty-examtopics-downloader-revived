@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"examtopics-downloader/internal/constants"
+	"pretty-exam-downloader/internal/constants"
 )
 
 type Progress struct {

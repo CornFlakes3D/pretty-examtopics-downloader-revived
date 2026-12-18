@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 )
 
 func TestSplitImageMarkersExtractsURLs(t *testing.T) {

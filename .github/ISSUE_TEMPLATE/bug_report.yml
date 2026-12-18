@@ -63,7 +63,7 @@ body:
     attributes:
       label: Command / flags used
       description: How you launched it, including any flags (`-debug`, `-no-cache`, `-recent-comments-days`).
-      placeholder: examtopics-downloader.exe -no-cache -recent-comments-days 365
+      placeholder: pretty-exam-downloader.exe -source examcademy -no-cache
     validations:
       required: false
 

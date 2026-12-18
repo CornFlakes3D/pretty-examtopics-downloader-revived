@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"examtopics-downloader/internal/constants"
-	"examtopics-downloader/internal/fetch"
-	"examtopics-downloader/internal/utils"
+	"pretty-exam-downloader/internal/constants"
+	"pretty-exam-downloader/internal/fetch"
+	"pretty-exam-downloader/internal/utils"
 )
 
 const (
@@ -63,6 +63,10 @@ func run() error {
 	refreshIndex := flag.Bool("refresh-index", false, "Force a fresh provider discussion index while retaining question-page cache entries")
 	discoveryMinutes := flag.Int("discovery-minutes", int(constants.ExtractionDiscoveryTimeout/time.Minute), "Maximum minutes to scan provider discussion pages during a download")
 	recentDays := flag.Int("recent-comments-days", 0, "Filter by dated comment activity in the last N days; unknown dates remain")
+	sourceFlag := flag.String("source", "", "Question source: examtopics or examcademy (asked when omitted)")
+	ecCookie := flag.String("examcademy-cookie", "", "ExamCademy login cookie header copied from your browser (or set EXAMCADEMY_COOKIE)")
+	ecForget := flag.Bool("examcademy-forget-login", false, "Delete the remembered ExamCademy login before starting")
+	ecPageLimit := flag.Int("examcademy-page-limit", 0, "Only download ExamCademy pages up to N (0 = all)")
 	flag.Parse()
 	fetch.SetDebug(*debug)
 	fetch.SetExtractionDiscoveryTimeout(time.Duration(*discoveryMinutes) * time.Minute)
@@ -80,6 +84,25 @@ func run() error {
 	printBanner()
 
 	reader := bufio.NewReader(os.Stdin)
+
+	source := normalizeSource(*sourceFlag)
+	if strings.TrimSpace(*sourceFlag) != "" && source == "" {
+		return fmt.Errorf("unknown -source %q (use examtopics or examcademy)", *sourceFlag)
+	}
+	if source == "" {
+		var err error
+		if source, err = promptSource(reader); err != nil {
+			return fmt.Errorf("failed reading source selection: %w", err)
+		}
+	}
+	if source == sourceExamCademy {
+		return runExamCademy(reader, examCademyOptions{
+			Cookie:      *ecCookie,
+			ForgetLogin: *ecForget,
+			NoCache:     *noCache,
+			PageLimit:   *ecPageLimit,
+		})
+	}
 
 	selectedProvider, err := promptSelectionWithRefresh(
 		reader,
@@ -167,10 +190,10 @@ func wantsHelp(args []string) bool {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "ExamTopics Downloader - Interactive Exam Extractor")
+	fmt.Fprintln(w, "Pretty Exam Downloader - ExamTopics and ExamCademy to a study HTML")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	fmt.Fprintln(w, "  examtopics-downloader-windows-amd64.exe [options]")
+	fmt.Fprintln(w, "  pretty-exam-downloader-windows-amd64.exe [options]")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Options:")
 	fmt.Fprintln(w, "  -debug                    Enable diagnostic logs")
@@ -179,6 +202,10 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  -discovery-minutes N      Max. minutes for the discussion scan (default 60)")
 	fmt.Fprintln(w, "  -recent-comments-days N   Filter by recent dated comments; unknown dates remain")
 	fmt.Fprintln(w, "                             Use 0 to disable the filter")
+	fmt.Fprintln(w, "  -source NAME              examtopics or examcademy (asked when omitted)")
+	fmt.Fprintln(w, "  -examcademy-cookie TEXT   ExamCademy login cookie (or env EXAMCADEMY_COOKIE)")
+	fmt.Fprintln(w, "  -examcademy-forget-login  Delete the remembered ExamCademy login")
+	fmt.Fprintln(w, "  -examcademy-page-limit N  Only download ExamCademy pages up to N")
 	fmt.Fprintln(w, "  -h, --help, /?            Show this help and exit")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Interactive exam commands:")
@@ -586,7 +613,7 @@ func printOptionsInColumns(options []selectionOption) {
 
 func printBanner() {
 	fmt.Println(style(strings.Repeat("=", 64), ansiGray))
-	fmt.Println(style(" ExamTopics Downloader - Interactive Exam Extractor", ansiBold+ansiCyan))
+	fmt.Println(style(" Pretty Exam Downloader - ExamTopics & ExamCademy", ansiBold+ansiCyan))
 	fmt.Println(style(strings.Repeat("=", 64), ansiGray))
 	fmt.Println()
 }
