@@ -1,0 +1,71 @@
+name: Release
+
+# Builds the downloader for Windows, macOS and Linux and publishes a GitHub
+# release with the binaries attached. Runs when a tag like v2.0.0 is pushed,
+# or manually with a tag name.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v2.0.1); created on main if it does not exist"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          build() {
+            local goos=$1 goarch=$2 ext=$3
+            local out="dist/pretty-exam-downloader-${goos}-${goarch}${ext}"
+            echo "Building $out"
+            CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch \
+              go build -trimpath -ldflags "-s -w -buildid=" -o "$out" ./cmd
+          }
+          build windows amd64 .exe
+          build windows arm64 .exe
+          build darwin  arm64 ""
+          build darwin  amd64 ""
+          build linux   amd64 ""
+          (cd dist && sha256sum pretty-exam-downloader-* > SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes=".github/RELEASE_NOTES.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "Pretty Exam Downloader $TAG" \
+              --notes-file "$notes" \
+              --target "${GITHUB_SHA}" \
+              --latest
+          fi

@@ -1,7 +1,8 @@
-name: Live probe (examtopics.com, examcademy.com)
+name: Live check ExamTopics
 
-# Checks whether the downloader can still read ExamTopics and ExamCademy from a
-# real network.
+# Checks whether the downloader can still read ExamTopics from a real network.
+# Drives the "ExamTopics live" badge in the README. ExamCademy has its own
+# workflow (live-examcademy.yml) so each badge shows one site.
 # Saves every unexpected page it receives as an artifact for analysis.
 
 on:
@@ -11,7 +12,6 @@ on:
   push:
     paths:
       - "internal/fetch/**"
-      - "internal/examcademy/**"
       - "internal/utils/**"
       - ".github/workflows/live-probe.yml"
 
@@ -67,10 +67,6 @@ jobs:
 
       - name: Live tests with the Go client
         run: go test -tags live -run Live -v -count=1 ./internal/fetch/
-
-      - name: Live tests for ExamCademy (public pages only, no login)
-        if: always()
-        run: go test -tags live -run Live -v -count=1 ./internal/examcademy/
 
       - name: Upload received pages
         if: always()
