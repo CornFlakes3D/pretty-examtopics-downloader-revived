@@ -43,3 +43,4 @@ coverage.txt
 # Diagnostic dumps written when ExamTopics returns unexpected pages
 examtopics-debug/
 *.htm
+!.github/RELEASE_NOTES.md
