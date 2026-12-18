@@ -1,0 +1,42 @@
+name: Live check ExamCademy
+
+# Checks every day whether the downloader can still read examcademy.com:
+# the full exam catalog, the complete Microsoft exam list and the first
+# (login-free) page of one exam. Drives the "ExamCademy live" badge in the
+# README. Only public pages are requested, two or three per run.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 5 * * *"
+  push:
+    paths:
+      - "internal/examcademy/**"
+      - "internal/utils/**"
+      - ".github/workflows/live-examcademy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe examcademy.com
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Live tests (catalog and page 1, no login)
+        run: go test -tags live -run Live -v -count=1 ./internal/examcademy/ | tee live.log
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### ExamCademy live check"
+            grep -E "catalog:|microsoft:|page 1:|converted|--- (PASS|FAIL)" live.log || echo "no test output"
+          } >> "$GITHUB_STEP_SUMMARY"

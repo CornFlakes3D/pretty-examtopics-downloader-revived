@@ -1,24 +1,44 @@
 # Pretty Exam Downloader
 
-*ExamTopics and ExamCademy, saved as one clean study HTML. Formerly `pretty-examtopics-downloader-revived`.*
+**Two downloaders in one tool: ExamTopics and ExamCademy.** When you start it, you choose where to
+download from. Both end up in the same clean study HTML with a built-in exam simulator.
+
+```text
+ Choose a source
+   1. ExamTopics   public discussion pages with community answers and comments
+   2. ExamCademy   practice questions with explanations (login needed after page 1)
+Source> 2
+```
 
 <p align="center">
-  <a href="https://github.com/thatonecodes/examtopics-downloader">
-    <img src="https://img.shields.io/badge/Forked%20from-thatonecodes-blue?style=flat-square" alt="Forked from thatonecodes/examtopics-downloader">
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/releases/latest">
+    <img src="https://img.shields.io/github/v/release/CornFlakes3D/pretty-examtopics-downloader-revived?label=Download&style=for-the-badge&color=2ea44f" alt="Download the latest release">
   </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/live-probe.yml?branch=main&label=ExamTopics%20live&style=flat-square" alt="Daily live check: ExamTopics">
+  </a>
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-examcademy.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/live-examcademy.yml?branch=main&label=ExamCademy%20live&style=flat-square" alt="Daily live check: ExamCademy">
+  </a>
+  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
+  </a>
+  <img src="https://img.shields.io/badge/New-ExamCademy%20support-8a5cf6?style=flat-square" alt="New: ExamCademy support">
   <a href="https://go.dev/">
     <img src="https://img.shields.io/badge/Built%20with-Go-blue?style=flat-square" alt="Built with Go">
   </a>
-  <img src="https://img.shields.io/badge/Status-working%20(Dec%202026)-brightgreen?style=flat-square" alt="Status: working (December 2026)">
-  <img src="https://img.shields.io/badge/New-ExamCademy%20support-8a5cf6?style=flat-square" alt="New: ExamCademy support">
-  <img src="https://img.shields.io/badge/Last%20tested-2026--12--02-brightgreen?style=flat-square" alt="Last tested on 2 December 2026">
-  <a href="https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-exam-downloader/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
-  </a>
-  <a href="https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/live-probe.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-exam-downloader/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com and examcademy.com">
+  <a href="https://github.com/thatonecodes/examtopics-downloader">
+    <img src="https://img.shields.io/badge/Forked%20from-thatonecodes-blue?style=flat-square" alt="Forked from thatonecodes/examtopics-downloader">
   </a>
 </p>
+
+> [!NOTE]
+> **Does it still work?** The two *live* badges above answer that automatically. Every day GitHub runs the
+> downloader against examtopics.com and examcademy.com: green means the site still looks the way the tool
+> expects, red means something changed and needs a fix. Formerly `pretty-examtopics-downloader-revived`.
 
 > **This project is a fork of [thatonecodes/examtopics-downloader](https://github.com/thatonecodes/examtopics-downloader)**  
 > Special thanks to [@thatonecodes](https://github.com/thatonecodes) for creating the original tool that made this possible.
@@ -31,11 +51,9 @@
 > [ExamCademy](#examcademy) below.
 
 > [!NOTE]
-> **Working again (December 2026).** ExamTopics changed its site in early December 2026 and the downloader stopped working.
-> The suspected Cloudflare problem was confirmed and fixed, together with several layout changes. Details below.
->
-> **Last tested: 2 December 2026.** Full end-to-end run on Windows (Microsoft SC-300): providers, exam list,
-> discussion scan and question download all completed successfully.
+> **ExamTopics working again (December 2026).** ExamTopics changed its site in early December 2026 and the
+> downloader stopped working. The suspected Cloudflare problem was confirmed and fixed, together with several
+> layout changes. Details below.
 
 ---
 
@@ -134,8 +152,9 @@ than 5 requests per second and ran straight into it. On top of that, ExamTopics 
 | Discussion scan stopped after 2 minutes | Downloads may scan up to 60 minutes (`-discovery-minutes`); progress is cached |
 | Console closed right after a partial run | Window now waits for Enter after every run |
 
-A [daily live check](https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/live-probe.yml) runs against examtopics.com
-and examcademy.com and fails as soon as one of them changes something again.
+Daily live checks run against [examtopics.com](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml)
+and [examcademy.com](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-examcademy.yml) and turn red as soon as
+one of them changes something again.
 
 > [!IMPORTANT]
 > Be patient on the first run. Large providers such as Microsoft have about 1,500 discussion pages, which takes
@@ -161,18 +180,22 @@ and examcademy.com and fails as soon as one of them changes something again.
 
 ## Quick Start (Windows)
 
-### Option 1: Use a Pre-built .exe (Easiest)
+### Option 1: Download the .exe (Easiest)
 
-1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
-2. Scroll down to **Artifacts** and download `pretty-exam-downloader-windows-amd64` (you need to be signed in to GitHub)
-3. Unzip it and double-click the `.exe`. No installation needed.
+1. Open the [latest release](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/releases/latest).
+2. Download `pretty-exam-downloader-windows-amd64.exe` (most PCs) or `pretty-exam-downloader-windows-arm64.exe`
+   (Windows on ARM, e.g. Snapdragon laptops). Builds for macOS and Linux are attached as well.
+3. Double-click it and choose ExamTopics or ExamCademy. No installation needed.
+
+Windows SmartScreen may warn because the file is not code-signed: click **More info**, then **Run anyway**.
+`SHA256SUMS.txt` in the release lets you verify the download.
 
 ### Option 2: Build the Current Source
 
 If you have [Go installed](https://go.dev/dl/):
 
 ```bash
-git clone https://github.com/CornFlakes3D/pretty-exam-downloader.git
+git clone https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived.git
 cd pretty-exam-downloader
 go build -o pretty-exam-downloader.exe ./cmd
 ```
