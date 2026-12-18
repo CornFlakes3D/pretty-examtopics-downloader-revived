@@ -5,12 +5,15 @@ the user-oriented README and the visual `architecture.svg` diagram.
 
 ## Purpose
 
-ExamTopics Downloader is an interactive Go command-line application. It discovers
+Pretty Exam Downloader is an interactive Go command-line application with two
+sources. For ExamTopics it discovers
 certification providers and exams from ExamTopics, scrapes matching question
 discussion pages, supplements them with the freely visible `Reveal Solution`
 payload when available, and writes a browser-based exam simulator as one HTML file.
 It reports the question count advertised on the public exam landing page separately
-from the number of accessible discussion-backed question pages.
+from the number of accessible discussion-backed question pages. For ExamCademy it
+reads the full exam catalog and every question page (with the user's own login
+cookie beyond the free first page), see [ExamCademy source](#examcademy-source).
 
 The tool does not expose a server or API. Its only normal input is CLI flags and
 interactive terminal selections. Complete extraction writes
@@ -76,6 +79,46 @@ independently verified against the certification provider:
 When no letter can be determined, the renderer leaves `data-correct` empty rather
 than guessing option A.
 
+## ExamCademy source
+
+`cmd/main.go` asks for the source first (`-source examtopics|examcademy`). The
+ExamCademy path lives in `cmd/examcademy.go` and `internal/examcademy/`:
+
+1. **Catalog.** ExamCademy is a Next.js site. `/exams` and `/exams/{provider}`
+   embed every exam as a record in the React Server Components stream
+   (`self.__next_f.push([1,"..."])`), even though the HTML renders only the first
+   30 per provider. `DecodeStream` joins the chunks with `encoding/json`, and
+   `ParseExamRecords` reads `{"provider":...,"name":...,"nameDisplayName":...,
+   "questionCount":...,"retired":...}` objects with a string-aware brace matcher.
+2. **Pages.** `/exams/{provider}/{exam}/{page}` carries 25 questions. Each has a
+   `"definition":{...}` object (type, stem, choices, answers, statements, blanks,
+   slots, items, explanation) followed by `"trackingInfo":{"questionId":...}`;
+   the number comes from `"questionNumber":N,"questionId":...` and topic/retired
+   badges from the `<article class="exam-row" id="q-N">` markup. The pagination
+   line gives the page count and the total number of questions.
+3. **Login wall.** Without a session, page 2 onwards shows "That's the end of the
+   preview". `Download` detects it and calls `OnLoginRequired`; the CLI explains
+   how to copy the browser's `cookie` header, reads it from stdin or the
+   clipboard, and stores it for the user (DPAPI on Windows via `crypt32.dll`,
+   `0600` file elsewhere, under the user config directory).
+4. **Reliability.** One request at a time, 3 to 8 s random pause, 20 to 45 s
+   cool-down every six pages. `Client.Get` retries network errors, 403 without a
+   challenge, 408, 429 and 5xx with exponential backoff and `Retry-After`;
+   Cloudflare pages return `ErrBlocked`. Each page gets three attempts, skipped
+   pages are retried in a catch-up pass, and four failed pages in a row stop the
+   run. Valid pages are cached under the user cache directory so a later run
+   resumes; partial results are always written as `*.partial.html`.
+5. **Rendering.** `ToQuestionData` maps multiple choice to lettered options plus
+   `Solution` (letter, explanation, references). Other types become a `Solution`
+   description rendered as the "Correct Answer" block. For lettered questions the
+   renderer adds the explanation in a hidden `answer-explain` container that the
+   template reveals after Submit or Reveal, so practice mode is not spoiled. The
+   link button is labelled from `QuestionData.Source`.
+
+Tests use synthetic fixtures with the same structure (`examcademy_test.go`), an
+`httptest` site with a login wall, flaky pages and a cache-resume check; the
+`live` build tag adds read-only checks against the public catalog and page 1.
+
 ## Repository map
 
 | Path | Responsibility |
@@ -90,6 +133,8 @@ than guessing option A.
 | `internal/fetch/provider_index.go` | Bounded parallel provider indexing, progress reporting, checkpoints, and resume. |
 | `internal/fetch/exam_cache.go` | Versioned provider link/slug/page-progress cache and legacy slug-cache migration. |
 | `internal/fetch/debug.go` | Package-level debug logging switch. |
+| `cmd/examcademy.go` | ExamCademy menus, cookie prompt (stdin or clipboard), download summary and output naming. |
+| `internal/examcademy/` | ExamCademy client (pacing, retries, challenge detection), stream decoding, catalog and question parsing, conversion to `QuestionData`, cookie storage, resumable downloader. |
 | `internal/models/question.go` | In-memory question, comment, and viewer-solution structures. |
 | `internal/models/transport.go` | Tuned reusable HTTP transport. |
 | `internal/utils/utils.go` | Text cleanup, link sorting/deduplication, timing, HTTP client construction, adaptive limiter, and recent-comment filtering. |
@@ -166,7 +211,7 @@ into the repository or embedded as data URLs.
 
 ## Build and dependencies
 
-- Module: `examtopics-downloader`
+- Module: `pretty-exam-downloader`
 - Declared Go toolchain baseline: Go 1.24.2
 - Direct dependencies:
   - `github.com/PuerkitoBio/goquery` for DOM querying and HTML parsing.
@@ -194,8 +239,9 @@ automation tests are not part of the committed suite.
 
 - Scraping depends on ExamTopics URLs, CSS classes, data attributes, and embedded
   JSON. Markup or anti-bot changes can break discovery or extraction.
-- The tool has no authenticated-session or cookie support. Viewer-solution
-  coverage is therefore limited to what ExamTopics exposes publicly.
+- The ExamTopics path has no authenticated-session or cookie support. Viewer-solution
+  coverage is therefore limited to what ExamTopics exposes publicly. Only the
+  ExamCademy path accepts a login cookie (see below).
 - A two-minute provider scan can be partial. Partial extraction now returns an
   error alongside recovered questions, produces a `*.partial.html` file, and tells
   the user to resume the cached scan instead of presenting it as complete.

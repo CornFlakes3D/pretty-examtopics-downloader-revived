@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 )
 
 func TestRenderQuestionCardUsesCanonicalSolution(t *testing.T) {
@@ -132,11 +132,12 @@ func TestRenderAnswerDescriptionHTMLEscapesHTML(t *testing.T) {
 	}
 }
 
-func TestCanonicalBlockSuppressedWhenOptionsExist(t *testing.T) {
+func TestCanonicalBlockHiddenUntilAnsweredWhenOptionsExist(t *testing.T) {
 	// Standard multi-choice question with a canonical solution available:
 	// the interactive options must stay the source of truth so users can
-	// practise without spoilers. data-correct should still reflect the
-	// canonical letter.
+	// practise without spoilers. The explanation is rendered, but only inside
+	// a hidden container that the template reveals after Submit/Reveal.
+	// data-correct should still reflect the canonical letter.
 	data := []models.QuestionData{
 		{
 			Title:        "Standard multi-choice",
@@ -154,8 +155,16 @@ func TestCanonicalBlockSuppressedWhenOptionsExist(t *testing.T) {
 		},
 	}
 	html := buildQuestionCards(data, false)
-	if strings.Contains(html, "answer-block-canonical") {
-		t.Fatalf("canonical block must NOT render when interactive options exist (would spoil practice mode):\n%s", html)
+	hiddenAt := strings.Index(html, `class="answer-explain hidden"`)
+	blockAt := strings.Index(html, "answer-block-canonical")
+	if hiddenAt < 0 || blockAt < hiddenAt {
+		t.Fatalf("explanation must only render inside the hidden answer-explain container (would spoil practice mode):\n%s", html)
+	}
+	if !strings.Contains(html, "B is correct because reasons.") {
+		t.Fatalf("explanation text should be available after answering, got:\n%s", html)
+	}
+	if strings.Contains(html, `<div class="answer-letter">`) {
+		t.Fatalf("the hidden explanation must not repeat the answer letter, got:\n%s", html)
 	}
 	if !strings.Contains(html, `data-correct="B"`) {
 		t.Fatalf("data-correct should use canonical Solution.Letter (B), got:\n%s", html)

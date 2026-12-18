@@ -500,6 +500,7 @@
     .answer-references a { color: #a4cfff; word-break: break-all; }
 
     /* Hot Area fallback (no canonical solution available) */
+    .answer-explain { margin-top: 12px; }
     .answer-block-fallback {
       border-color: rgba(220, 180, 80, 0.45);
       background: rgba(80, 65, 30, 0.22);
@@ -1734,6 +1735,9 @@
       d.href = link;
 
       document.getElementById(`${qid}-reset`).classList.remove("hidden");
+
+      const explain = document.getElementById(`${qid}-explain`);
+      if (explain) explain.classList.remove("hidden");
     }
 
     function reset(qid) {
@@ -1758,6 +1762,9 @@
 
       document.getElementById(`${qid}-cheat`).classList.remove("hidden");
       document.getElementById(`${qid}-discuss`).classList.add("hidden");
+
+      const explain = document.getElementById(`${qid}-explain`);
+      if (explain) explain.classList.add("hidden");
       document.getElementById(`${qid}-reset`).classList.add("hidden");
     }
 

@@ -1,4 +1,4 @@
-module examtopics-downloader
+module pretty-exam-downloader
 
 go 1.24.2
 

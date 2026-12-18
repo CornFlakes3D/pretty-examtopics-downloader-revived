@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	internalutils "examtopics-downloader/internal/utils"
+	internalutils "pretty-exam-downloader/internal/utils"
 )
 
 func configureProviderIndexTest(t *testing.T, serverURL string) string {

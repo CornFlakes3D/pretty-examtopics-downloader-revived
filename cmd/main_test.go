@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"examtopics-downloader/internal/fetch"
+	"pretty-exam-downloader/internal/fetch"
 )
 
 func TestParseMenuCommand(t *testing.T) {

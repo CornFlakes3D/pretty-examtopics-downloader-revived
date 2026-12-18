@@ -47,4 +47,8 @@ type QuestionData struct {
 	QuestionID        string
 	Comments          []CommentData
 	Solution          *AnswerSolution
+	// Source names the site the question came from ("" or "examtopics" for
+	// ExamTopics, "examcademy" for ExamCademy). The renderer uses it to label
+	// the link back to the original page.
+	Source string
 }

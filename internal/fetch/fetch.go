@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"examtopics-downloader/internal/constants"
-	"examtopics-downloader/internal/utils"
+	"pretty-exam-downloader/internal/constants"
+	"pretty-exam-downloader/internal/utils"
 
 	"github.com/PuerkitoBio/goquery"
 )

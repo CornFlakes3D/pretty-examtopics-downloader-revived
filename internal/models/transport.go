@@ -1,8 +1,8 @@
 package models
 
 import (
-	"examtopics-downloader/internal/constants"
 	"net/http"
+	"pretty-exam-downloader/internal/constants"
 )
 
 // OptimizedTransport returns a high-performance HTTP transport

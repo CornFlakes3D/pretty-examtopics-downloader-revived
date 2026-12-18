@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 )
 
 var filterNow = time.Date(2026, time.June, 25, 12, 0, 0, 0, time.UTC)

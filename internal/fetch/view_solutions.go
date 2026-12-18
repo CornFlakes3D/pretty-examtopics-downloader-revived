@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 
 	"github.com/PuerkitoBio/goquery"
 	xhtml "golang.org/x/net/html"

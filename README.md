@@ -1,4 +1,6 @@
-# ExamTopics Downloader (Revived)
+# Pretty Exam Downloader
+
+*ExamTopics and ExamCademy, saved as one clean study HTML. Formerly `pretty-examtopics-downloader-revived`.*
 
 <p align="center">
   <a href="https://github.com/thatonecodes/examtopics-downloader">
@@ -8,17 +10,25 @@
     <img src="https://img.shields.io/badge/Built%20with-Go-blue?style=flat-square" alt="Built with Go">
   </a>
   <img src="https://img.shields.io/badge/Status-working%20(Dec%202026)-brightgreen?style=flat-square" alt="Status: working (December 2026)">
+  <img src="https://img.shields.io/badge/New-ExamCademy%20support-8a5cf6?style=flat-square" alt="New: ExamCademy support">
   <img src="https://img.shields.io/badge/Last%20tested-2026--12--02-brightgreen?style=flat-square" alt="Last tested on 2 December 2026">
-  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
+  <a href="https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-exam-downloader/ci.yml?branch=main&label=Tests&style=flat-square" alt="Tests">
   </a>
-  <a href="https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-examtopics-downloader-revived/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com">
+  <a href="https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/live-probe.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/CornFlakes3D/pretty-exam-downloader/live-probe.yml?branch=main&label=Live%20check&style=flat-square" alt="Daily live check against examtopics.com and examcademy.com">
   </a>
 </p>
 
 > **This project is a fork of [thatonecodes/examtopics-downloader](https://github.com/thatonecodes/examtopics-downloader)**  
 > Special thanks to [@thatonecodes](https://github.com/thatonecodes) for creating the original tool that made this possible.
+
+> [!TIP]
+> **New: ExamCademy support (December 2026).** Pick *ExamCademy* as the source and get the full question set of
+> any exam there, including the ones the website hides behind "Show all": 52 providers, 874 exams at the time of
+> writing. Multiple-choice questions keep the interactive quiz, every answer comes with ExamCademy's explanation,
+> and Yes/No, drag-and-drop and dropdown questions get a clear answer table. Details in
+> [ExamCademy](#examcademy) below.
 
 > [!NOTE]
 > **Working again (December 2026).** ExamTopics changed its site in early December 2026 and the downloader stopped working.
@@ -31,10 +41,73 @@
 
 ## What is this?
 
-**ExamTopics Downloader (Revived)** is a command-line tool that saves
-publicly accessible ExamTopics question pages as a study-oriented HTML file. It
-does not unlock questions hidden behind login, CAPTCHA, subscription, or other
-site access controls.
+**Pretty Exam Downloader** is a command-line tool that saves exam practice
+questions as a study-oriented HTML file with a built-in exam simulator. It reads
+two sources:
+
+| Source | What you get | Login |
+|--------|--------------|-------|
+| **ExamTopics** | Public discussion pages: question, options, site answer or community vote, comments | Not needed |
+| **ExamCademy** | Practice questions with explanations, all question types | First page free; the rest needs your own (free) account |
+
+The tool only uses access you already have: public pages, and on ExamCademy the
+pages your own account can see once you hand over your login cookie. It does not
+bypass paywalls, CAPTCHAs, rate limits or other site access controls.
+
+---
+
+## ExamCademy
+
+### What you get
+
+- The **complete exam list** of every provider. The website only shows the first
+  30 exams per provider until you click "Show all"; the downloader reads the full
+  list from the page data, so e.g. Microsoft SC-300 is there right away.
+- **All questions of an exam**, page by page, with ExamCademy's **explanation**
+  under every answer (shown only after you answer or reveal, so practice mode
+  is not spoiled).
+- **Every question type**: multiple choice stays interactive; Yes/No statements,
+  dropdowns, drag-and-drop and ordering questions are shown as a "Correct Answer"
+  block with the solution per row.
+
+### How to start
+
+Double-click the `.exe` and choose **2. ExamCademy**, or start it directly:
+
+```text
+pretty-exam-downloader-windows-amd64.exe -source examcademy
+```
+
+Type to filter (`sc-300` selects the exam straight away) or enter a number.
+
+### Logging in (once)
+
+Without an account ExamCademy shows only the first page of an exam (25 questions).
+When the downloader reaches page 2 it pauses and explains what to do:
+
+1. Open examcademy.com in your browser and log in (a free account is enough).
+2. Press F12, open the **Network** tab and reload the page with F5.
+3. Click the first request (the page itself) and copy the complete value of the
+   **cookie** request header.
+4. Press Enter in the downloader: it reads the cookie from the clipboard
+   (or paste it and press Enter).
+
+The cookie is remembered for your user only (encrypted with Windows DPAPI on
+Windows, a `0600` file elsewhere), so later runs do not ask again. Remove it with
+`-examcademy-forget-login`. You can also pass it with `-examcademy-cookie` or the
+`EXAMCADEMY_COOKIE` environment variable.
+
+### Reliability
+
+- One page at a time with random pauses and a longer cool-down every few pages.
+- Every request is retried with exponential backoff (honouring `Retry-After`);
+  every page gets three attempts, skipped pages get a second chance at the end.
+- After four failed pages in a row the run stops on purpose instead of hammering
+  the site, and Cloudflare blocks and expired logins are recognised and explained.
+- Loaded pages are cached. If a run stops (error, Ctrl+C, no login), whatever was
+  collected is saved as `*.partial.html`, and the next run resumes from the cache.
+
+Output: `examcademy_<provider>_<exam>.html` in the current folder.
 
 ---
 
@@ -61,8 +134,8 @@ than 5 requests per second and ran straight into it. On top of that, ExamTopics 
 | Discussion scan stopped after 2 minutes | Downloads may scan up to 60 minutes (`-discovery-minutes`); progress is cached |
 | Console closed right after a partial run | Window now waits for Enter after every run |
 
-A [daily live check](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/live-probe.yml) runs against examtopics.com
-and fails as soon as ExamTopics changes something again.
+A [daily live check](https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/live-probe.yml) runs against examtopics.com
+and examcademy.com and fails as soon as one of them changes something again.
 
 > [!IMPORTANT]
 > Be patient on the first run. Large providers such as Microsoft have about 1,500 discussion pages, which takes
@@ -75,7 +148,9 @@ and fails as soon as ExamTopics changes something again.
 
 | Feature | Description |
 |---------|-------------|
+| **Two Sources** | ExamTopics discussion pages and ExamCademy practice exams, one tool and one output format |
 | **Download Public Questions** | Fetch discovered, publicly accessible question pages for a selected exam |
+| **Explanations** | ExamCademy explanations and ExamTopics viewer solutions appear after you answer |
 | **Clean HTML Output** | Beautiful, readable HTML format that's easy on the eyes |
 | **Interactive Selection** | Browse and select exams with an easy-to-use menu |
 | **Exam Simulation Mode** | Practice exams interactively with an HTML-based simulation |
@@ -88,8 +163,8 @@ and fails as soon as ExamTopics changes something again.
 
 ### Option 1: Use a Pre-built .exe (Easiest)
 
-1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
-2. Scroll down to **Artifacts** and download `examtopics-downloader-windows-amd64` (you need to be signed in to GitHub)
+1. Open the latest successful [CI run on `main`](https://github.com/CornFlakes3D/pretty-exam-downloader/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
+2. Scroll down to **Artifacts** and download `pretty-exam-downloader-windows-amd64` (you need to be signed in to GitHub)
 3. Unzip it and double-click the `.exe`. No installation needed.
 
 ### Option 2: Build the Current Source
@@ -97,9 +172,9 @@ and fails as soon as ExamTopics changes something again.
 If you have [Go installed](https://go.dev/dl/):
 
 ```bash
-git clone https://github.com/CornFlakes3D/pretty-examtopics-downloader-revived.git
-cd pretty-examtopics-downloader-revived
-go build -o examtopics-downloader.exe ./cmd
+git clone https://github.com/CornFlakes3D/pretty-exam-downloader.git
+cd pretty-exam-downloader
+go build -o pretty-exam-downloader.exe ./cmd
 ```
 
 Or use the included build script:
@@ -117,10 +192,14 @@ build.bat
 Simply double-click the `.exe` file (or run from terminal):
 
 ```
-examtopics-downloader-windows-amd64.exe
+pretty-exam-downloader-windows-amd64.exe
 ```
 
 ### Step-by-Step
+
+0. **Choose a Source**  
+   ExamTopics or ExamCademy (or start with `-source examcademy`). The steps below
+   describe ExamTopics; see [ExamCademy](#examcademy) for the other source.
 
 1. **Select a Provider**  
    Choose your certification vendor (e.g., AWS, Azure, CompTIA)
@@ -357,11 +436,11 @@ caches, retry behavior, output renderer, and known constraints, see
 
 ```bash
 # Build for Windows (amd64)
-go build -o examtopics-downloader.exe ./cmd
+go build -o pretty-exam-downloader.exe ./cmd
 
 # Build for other platforms
-GOOS=linux GOARCH=amd64 go build -o examtopics-downloader ./cmd
-GOOS=darwin GOARCH=amd64 go build -o examtopics-downloader ./cmd
+GOOS=linux GOARCH=amd64 go build -o pretty-exam-downloader ./cmd
+GOOS=darwin GOARCH=amd64 go build -o pretty-exam-downloader ./cmd
 ```
 
 ### Command-line flags
@@ -372,6 +451,10 @@ GOOS=darwin GOARCH=amd64 go build -o examtopics-downloader ./cmd
 -refresh-index            Rebuild the provider discussion index but keep question pages cached
 -discovery-minutes N      Max. minutes for the discussion scan during a download (default 60)
 -recent-comments-days N   Filter by recent dated comments; unknown dates remain (0 disables)
+-source NAME              examtopics or examcademy (asked when omitted)
+-examcademy-cookie TEXT   ExamCademy login cookie (or env EXAMCADEMY_COOKIE)
+-examcademy-forget-login  Delete the remembered ExamCademy login
+-examcademy-page-limit N  Only download ExamCademy pages up to N
 -h, --help, /?            Show command-line and interactive-command help
 ```
 
@@ -396,8 +479,9 @@ and the Google Font remain remote resources and require network access. The HTML
 
 ## Disclaimer
 
-This tool is for **educational purposes only**. ExamTopics content is copyrighted
-material and may be subject to its terms of use. Use the tool only where you are
+This tool is for **educational purposes only**. ExamTopics and ExamCademy content is
+copyrighted material and subject to the sites' terms of use. Keep downloads for your
+own study, do not share your login cookie, and do not redistribute the output. Use the tool only where you are
 authorized to do so; it does not grant rights to copy or redistribute content.
 
 ---
@@ -412,7 +496,7 @@ See [LICENSE](LICENSE) for details.
 
 - **Original Author**: [@thatonecodes](https://github.com/thatonecodes) - Thank you for creating this amazing tool!
 - **Enhanced Edition**: [@npapatheodorou](https://github.com/npapatheodorou/pretty-examtopics-downloader)
-- **December 2026 fixes**: [@CornFlakes3D](https://github.com/CornFlakes3D)
+- **December 2026 fixes and ExamCademy support**: [@CornFlakes3D](https://github.com/CornFlakes3D)
 
 ---
 

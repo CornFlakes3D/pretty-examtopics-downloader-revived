@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
-set "APP_NAME=examtopics-downloader"
+set "APP_NAME=pretty-exam-downloader"
 set "ENTRY=.\cmd"
 set "DIST_DIR=dist"
 set "ARCH=%~1"

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"examtopics-downloader/internal/models"
+	"pretty-exam-downloader/internal/models"
 )
 
 // When no answer can be determined, extractCorrectAnswers must return nothing
